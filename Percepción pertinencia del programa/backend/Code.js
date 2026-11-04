@@ -290,11 +290,11 @@ function fail(mensaje) {
 function doGet(e) {
   var action = e && e.parameter && e.parameter.action;
   if (action === 'ping') return json({ success: true, data: 'ok' });
-  if (action === 'getRespuestas') return getRespuestas();
+  if (action === 'getRespuestas') return getRespuestas(e.parameter.universidad);
   return fail('Acción no válida.');
 }
 
-function getRespuestas() {
+function getRespuestas(universidad) {
   var hoja = ensureSetup();
   var ultima = hoja.getLastRow();
   var h = headers();
@@ -307,6 +307,7 @@ function getRespuestas() {
         var v = valores[r][c];
         obj[h[c]] = v instanceof Date ? v.toISOString() : v;
       }
+      if (universidad && obj.universidad !== universidad) continue;
       filas.push(obj);
     }
   }

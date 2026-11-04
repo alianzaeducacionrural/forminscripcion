@@ -38,10 +38,11 @@ export async function enviarEncuesta(payload) {
 }
 
 /** Panel admin: todas las respuestas como objetos con las claves de los encabezados de la hoja. */
-export async function getRespuestas() {
+export async function getRespuestas(universidad) {
   if (!API_URL) throw new Error('Falta configurar VITE_API_URL (URL del Web App de Apps Script).')
   const url = new URL(API_URL)
   url.searchParams.set('action', 'getRespuestas')
+  if (universidad) url.searchParams.set('universidad', universidad) // el filtro se aplica en el servidor
   let res
   try {
     res = await fetch(url)

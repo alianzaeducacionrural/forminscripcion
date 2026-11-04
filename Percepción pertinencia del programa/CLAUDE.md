@@ -1,83 +1,35 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to Claude Code (claude.ai/code) when working with this repository.
 
-## Current state
+## What this is
 
-Built. `Encuesta de valoración del Programa Técnico Profesional CEPE.docx` is the source content.
+Student survey **"Encuesta de valoración del Programa Técnico Profesional"** (*La Universidad en el Campo* – *Comunidades de Cambio*, CEPE). Source content: `Encuesta de valoración del Programa Técnico Profesional CEPE.docx` (a real Word file: read it with `unzip -p *.docx word/document.xml | sed 's/<\/w:p>/\n/g; s/<[^>]*>//g'`). Item wording and the purpose/instruction paragraphs are official copy — do not paraphrase. All end-user UI text is Spanish (Colombia); respondents are young students, so keep copy and the mobile Likert layout simple.
 
-- `frontend/`: Vite + React 19 single-page wizard (`src/App.jsx`; survey copy in `src/data/encuesta.js`;
-  catalogs in `src/data/catalogos.js`). Commands: `npm run dev|build|lint`. Draft saved in localStorage;
-  `idEnvio` UUID makes submits idempotent. Cascading selects: Universidad→Programa, Municipio→Institución (all Caldas; Manizales limited to 12 approved institutions).
-- `backend/`: Apps Script bound to a Sheet in the Drive folder `1YR2JruHCSf7kmgFI0sbnytCcCTUfuEfn`
-  (`clasp push -f`, `clasp create-deployment`). `Code.js` self-creates the `Respuestas` sheet on first
-  request and validates against catalogs duplicated from the frontend. Questions are keys p01..p26.
-- Catalog rules (user-requested): no IES CINOC, no Católica "Microcredenciales", Universidad de Manizales
-  only "(modalidad combinada)" programs. Source sheet: `1sDwOuJk0x1mO6lxJbzzWTd088SOg7fAWEuXSZEM1Eog`
-  (tabs Instituciones, Programas). Municipios/instituciones come from the Instituciones tab (all municipios).
-- Panel admin: `/admin/` (second Vite entry, `src/admin/`); reads `getRespuestas` from the backend: filters, charts, open answers, individual records table with detail modal, CSV. The form asks for `nombre` (sheet column added at the end; ensureSetup migrates headers additively). Unlisted link, no auth.
-- Deploy: root workflow slot 5, slug `percepcion-pertinencia-programa`, secret `VITE_API_URL_PERCEPCION_PERTINENCIA`.
+This folder is a subfolder of the monorepo `alianzaeducacionrural/forminscripcion` (repo root one level up, `Formularios/`). Sibling instruments (`../Pretest - Postest Educación Media/`, `../Comité académico 25-09-2026/`, …) follow the same layout; mirror them rather than inventing tooling.
 
-The .docx is a real Word file: read it by unzipping and parsing `word/document.xml`
-(e.g. `unzip -p *.docx word/document.xml | sed 's/<\/w:p>/\n/g; s/<[^>]*>//g'`), not with a plain-text reader.
+## Commands
 
-The instrument is the **"Encuesta de valoración del Programa Técnico Profesional"**
-(*La Universidad en el Campo* – iniciativa *Comunidades de Cambio*), answered by **students**
-(not teachers, unlike the sibling forms). Structure:
+Frontend (run from `frontend/`): `npm run dev` | `npm run build` | `npm run lint` (oxlint) | `npm run preview`. No test suite.
 
-- **Escala de valoración** used by all Likert items: 1–5 (Totalmente en desacuerdo →
-  Totalmente de acuerdo) plus **N/A** ("No aplica / No tengo información").
-- **1. Caracterización**: Universidad (closed list: Caldas, Manizales, Católica de Manizales,
-  Autónoma de Manizales, + "Otra"), programa técnico profesional, municipio, institución educativa.
-- **2–6. Likert blocks** (items numbered continuously across sections, 1–27): Pertinencia del
-  programa, Experiencia de aprendizaje, Articulación media–superior, Acompañamiento y bienestar,
-  Motivación y permanencia.
-- **7. Valoración global**: one 5-level choice (Muy bajo → Muy alto) + 5 open-text questions.
-- **8. Pregunta clave**: multi-select, **máximo tres** (with "Ninguna" and "Otra") of factors
-  affecting permanence.
-- **9. Pregunta de proyección**: single choice about plans after finishing (with "Otra").
+Backend (run from `backend/`): `clasp push -f` to upload `Code.js`; `clasp create-deployment` for a new Web App version. Bound to a Sheet in Drive folder `1YR2JruHCSf7kmgFI0sbnytCcCTUfuEfn`.
 
-Quirks in the source doc to confirm with the user before building: item numbering jumps
-(Likert goes to 27, then open questions are unnumbered, then the key questions are numbered
-34 and 35), and item 22 appears to be missing from section 5's text. Wording of items and
-the purpose/instruction paragraphs is official copy — do not paraphrase.
+`VITE_API_URL` (Apps Script Web App URL) is read from gitignored `frontend/.env` locally (see `.env.example`) and from the GitHub secret `VITE_API_URL_PERCEPCION_PERTINENCIA` in CI.
 
-## Repository context
+## Architecture
 
-This directory is a subfolder of the monorepo `alianzaeducacionrural/forminscripcion`
-(repo root is one level up, at `Formularios/`). Each instrument lives in its own sibling
-subfolder with its own backend + frontend, all deployed to one GitHub Pages site under
-different slugs. **`.github/workflows/deploy.yml` exists only at the repo root** — it has one
-`PROJECT_DIR_n` / `SITE_SLUG_n` pair, install step and build step per project (with its own
-`VITE_API_URL_*` secret), plus a `cp` into `site/<slug>/` and a `paths:` trigger. Adding this
-project means adding all of those there, not inside this folder.
+- **Two Vite entries, no router**: `index.html` → `src/main.jsx` → `src/App.jsx` (the survey wizard) and `admin/index.html` → `src/main-admin.jsx` → `src/admin/Admin.jsx` (panel at `/admin/`: filters, charts, open answers, records table with detail modal, CSV). Admin is an unlisted link, no auth. `/uam/` (`uam/index.html` → `main-uam.jsx`) is the same `Admin` with `universidad="Universidad Autónoma de Manizales"`: title, no university filter, and `getRespuestas?universidad=` filters server-side so other universities' rows never reach that link.
+- **Data flow**: `src/api.js` is the only network layer. POST uses `Content-Type: text/plain` to avoid a CORS preflight (Apps Script can't answer OPTIONS). Submit is idempotent via a client-generated `idEnvio` UUID (backend returns success without rewriting if it already exists), so retrying after a timeout is safe. The draft lives in localStorage.
+- **Survey copy** is in `src/data/encuesta.js`; Likert items are keyed `p01..p26` in both frontend and backend. Scale: 1–5 plus `N/A`. Admin math (per-item/block averages, distributions, CSV) is in `src/admin/calculos.js`.
+- **Backend** (`backend/Code.js`): `doGet` (`ping`, `getRespuestas`) / `doPost` (`submitEncuesta`). One row per survey in sheet `Respuestas`, created on first request by `ensureSetup()`. Column order is defined by `headers()`; `ensureSetup` migrates **additively** (appends missing headers at the end, e.g. `nombre`), so new columns must be added at the end of `headers()`, never inserted. The admin reads rows as objects keyed by those header names.
+- **Catalogs are duplicated** — `frontend/src/data/catalogos.js` and the constants at the top of `backend/Code.js` (backend validates against them). Change both, then `clasp push -f`. Cascading selects: Universidad→Programa, Municipio→Institución (all Caldas; Manizales limited to 12 approved institutions). User-requested rules: no IES CINOC, no Católica "Microcredenciales", Universidad de Manizales only "(modalidad combinada)" programs. Source sheet: `1sDwOuJk0x1mO6lxJbzzWTd088SOg7fAWEuXSZEM1Eog` (tabs Instituciones, Programas).
+- **Question 8 rule**: permanence factors are multi-select, **max 3** (`MAX_FACTORES`), with "Ninguna" and "Otra"; "Otra" options carry a free-text companion field.
 
-Sibling pattern to follow (see `../Pretest - Postest/` and `../Taller de capacitación Manizales - CEPE/`
-for worked examples with `README.md`, `PRODUCT.md`, `DESIGN.md`; `../Comité académico 25-09-2026/`
-is the most recent, with matrices and an admin view with charts):
+## Deploy
 
-```
-<this folder>/
-├── PRODUCT.md   # settle with the user before UI work (impeccable skill)
-├── backend/     # Google Apps Script bound to a Sheet, pushed with clasp (Code.js, appsscript.json)
-└── frontend/    # Vite + React 19, deployed to GitHub Pages
-```
+Deployed by `.github/workflows/deploy.yml` at the **repo root** (not in this folder): slot 5, slug `percepcion-pertinencia-programa`. `base` in `frontend/vite.config.js` must equal that `SITE_SLUG_5`. Adding or changing build/deploy behaviour means editing the root workflow.
 
-Conventions shared by the siblings (reuse unless told otherwise):
-- **Frontend**: Vite + React 19, plain CSS with design tokens, oxlint. Scripts: `npm run dev` /
-  `build` / `preview` / `lint`. `base` in `vite.config.js` must equal the workflow's `SITE_SLUG`.
-- **Backend**: Apps Script bound to a Google Sheet (no `SPREADSHEET_ID`), `clasp push`. No auth —
-  protection is only an unlisted link. `VITE_API_URL` (Web App URL) is a GitHub Actions secret
-  at build time and a gitignored `frontend/.env` locally.
-- Closed catalogs (universities, etc.) are duplicated in `frontend/src/data/catalogos.js` and the
-  backend validation constants — change both, then `clasp push`.
-- Backend test-data cleanup helpers are destructive once real submissions exist; prefer the
-  agent-scoped variant (see recent history of the Comité académico backend).
+## Conventions / gotchas
 
-## Working with this project
-
-- All end-user UI text is Spanish (Colombia). Respondents are young students, so keep copy and
-  the mobile Likert layout simple.
-- Before writing frontend code, establish `PRODUCT.md`/`DESIGN.md` with the user via the
-  `impeccable` skill, as the siblings did.
-- Mirror a sibling's `package.json` scripts rather than inventing new tooling.
+- No `PRODUCT.md`/`DESIGN.md` exist here yet; before substantial UI work, settle them with the user via the `impeccable` skill, as the siblings did.
+- Backend test-data cleanup helpers are destructive once real submissions exist; prefer agent-scoped variants (see the Comité académico backend).

@@ -16,7 +16,8 @@ import {
 const fmt = (n) => (n == null ? '—' : n.toFixed(2).replace('.', ','))
 const pct = (parte, total) => (total ? Math.round((parte / total) * 100) : 0)
 
-export default function Admin() {
+// `universidad` fija el panel a una sola institución (enlace para compartirle solo sus datos).
+export default function Admin({ universidad }) {
   const [filas, setFilas] = useState([])
   const [estado, setEstado] = useState('cargando')
   const [error, setError] = useState('')
@@ -33,10 +34,10 @@ export default function Admin() {
 
   useEffect(() => {
     let vigente = true
-    getRespuestas()
+    getRespuestas(universidad)
       .then((datos) => {
         if (!vigente) return
-        setFilas(datos)
+        setFilas(universidad ? datos.filter((f) => f.universidad === universidad) : datos)
         setEstado('listo')
       })
       .catch((e) => {
@@ -47,7 +48,7 @@ export default function Admin() {
     return () => {
       vigente = false
     }
-  }, [version])
+  }, [version, universidad])
 
   const opciones = useMemo(() => {
     const u = [...new Set(filas.map(universidadDe))].sort()
@@ -75,6 +76,7 @@ export default function Admin() {
   const factores = useMemo(() => conteoFactores(visibles), [visibles])
   const proyeccion = useMemo(() => conteoProyeccion(visibles), [visibles])
   const porUniversidad = useMemo(() => agrupar(visibles.map((f) => ({ ...f, universidad: universidadDe(f) })), 'universidad'), [visibles])
+  const porPrograma = useMemo(() => agrupar(visibles, 'programa'), [visibles])
   const porInstitucion = useMemo(() => agrupar(visibles.map((f) => ({ ...f, institucion: `${f.institucion} (${f.municipio})` })), 'institucion'), [visibles])
   const porMunicipio = useMemo(() => agrupar(visibles, 'municipio'), [visibles])
 
@@ -98,8 +100,8 @@ export default function Admin() {
     <div className="adm">
       <header className="adm-cab">
         <div>
-          <span className="sello">Panel de resultados</span>
-          <h1>Tu voz cuenta</h1>
+          <span className="sello">{universidad ? 'Panel de resultados · Tu voz cuenta' : 'Panel de resultados'}</span>
+          <h1>{universidad || 'Tu voz cuenta'}</h1>
           <p>Encuesta de valoración del Programa Técnico Profesional · La Universidad en el Campo</p>
         </div>
         <div className="adm-acc">
@@ -118,7 +120,7 @@ export default function Admin() {
       {estado !== 'cargando' || filas.length ? (
         <>
           <section className="adm-filtros" aria-label="Filtros">
-            <Filtro etiqueta="Universidad" valor={filtros.universidad} opciones={opciones.u} onChange={(v) => setFiltros({ ...filtros, universidad: v, programa: '' })} />
+            {!universidad && <Filtro etiqueta="Universidad" valor={filtros.universidad} opciones={opciones.u} onChange={(v) => setFiltros({ ...filtros, universidad: v, programa: '' })} />}
             <Filtro etiqueta="Programa" valor={filtros.programa} opciones={opciones.p} onChange={(v) => setFiltros({ ...filtros, programa: v })} />
             <Filtro etiqueta="Municipio" valor={filtros.municipio} opciones={opciones.mu} onChange={(v) => setFiltros({ ...filtros, municipio: v, institucion: '' })} />
             <Filtro etiqueta="Institución" valor={filtros.institucion} opciones={opciones.i} onChange={(v) => setFiltros({ ...filtros, institucion: v })} />
@@ -205,7 +207,7 @@ export default function Admin() {
               </div>
 
               <div className="adm-dos">
-                <Tabla titulo="🎓 Por universidad" filas={porUniversidad} />
+                {universidad ? <Tabla titulo="🎓 Por programa" filas={porPrograma} /> : <Tabla titulo="🎓 Por universidad" filas={porUniversidad} />}
                 <Tabla titulo="🏫 Por institución" filas={porInstitucion} />
               </div>
 
@@ -223,7 +225,7 @@ export default function Admin() {
                     <thead>
                       <tr>
                         <th>Nombre</th>
-                        <th>Universidad</th>
+                        {!universidad && <th>Universidad</th>}
                         <th>Programa</th>
                         <th>Institución</th>
                         <th>Prom.</th>
@@ -234,7 +236,7 @@ export default function Admin() {
                       {registros.map((f) => (
                         <tr key={f.id_envio} tabIndex={0} onClick={() => setDetalle(f)} onKeyDown={(e) => e.key === 'Enter' && setDetalle(f)}>
                           <td>{f.nombre || '—'}</td>
-                          <td>{universidadDe(f)}</td>
+                          {!universidad && <td>{universidadDe(f)}</td>}
                           <td>{f.programa}</td>
                           <td>{f.institucion} ({f.municipio})</td>
                           <td>{fmt(promedioGeneral(resumenBloques([f])))}</td>
