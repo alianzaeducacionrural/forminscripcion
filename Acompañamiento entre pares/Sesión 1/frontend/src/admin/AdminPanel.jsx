@@ -52,7 +52,7 @@ export default function AdminPanel() {
       <header className="admin-hero">
         <div className="admin-hero-interior">
           <div>
-            <span className="admin-hero-etiqueta">Acompañamiento entre Pares · Sesión 1</span>
+            <span className="admin-hero-etiqueta">Acompañamiento entre Pares · Sesión 1 y 2</span>
             <h1>Panel de coordinación</h1>
             <p>Rectores con experiencia y rectores nuevos, por institución</p>
           </div>
