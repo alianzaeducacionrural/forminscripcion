@@ -45,6 +45,8 @@ summary { cursor: pointer; font-weight: 600; }
 .enlace { display: block; padding: 6px 0; font: inherit; font-weight: 600; color: var(--marca); background: none; border: 0; text-decoration: underline; cursor: pointer; text-align: left; }
 .error { color: #b03a24; font-weight: 600; }
 .acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.paso { align-items: center; justify-content: space-between; margin-top: 12px; }
+td .boton { white-space: nowrap; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
 .kpis div { background: var(--fondo); border-radius: 14px; padding: 14px; }
 .kpis b { display: block; font-size: 1.8rem; color: var(--marca); }

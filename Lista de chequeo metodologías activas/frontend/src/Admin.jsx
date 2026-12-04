@@ -5,7 +5,7 @@ import { CIERRE, CRITERIOS, DATOS, RESPUESTAS } from './checklist.js'
 import Logos from './Logos.jsx'
 
 const ETIQUETA = Object.fromEntries(RESPUESTAS.map((r) => [r.valor, r.etiqueta]))
-const VISTAS = ['Resumen', 'Registros', 'Instituciones']
+const VISTAS = ['Resumen', 'Respuestas individuales', 'Instituciones']
 const pct = (v) => (v === null ? '—' : `${v}\u00a0%`)
 const dia = (r) => String(r.fecha).slice(0, 10)
 const porFecha = (a, b) => dia(b).localeCompare(dia(a))
@@ -70,11 +70,12 @@ function Resumen({ registros }) {
   )
 }
 
-function Detalle({ r, todos, ocupado, onVolver, onAnular, onAbrir }) {
+function Detalle({ r, lista, todos, ocupado, onVolver, onAnular, onAbrir }) {
   const nombre = (x) => String(x.docente).trim().toLowerCase()
   const otros = todos
     .filter((x) => x.id_envio !== r.id_envio && !x.anulado && x.institucion === r.institucion && nombre(x) === nombre(r))
     .sort(porFecha)
+  const i = lista.findIndex((x) => x.id_envio === r.id_envio)
   return (
     <article>
       <div className="acciones no-imprimir">
@@ -82,6 +83,13 @@ function Detalle({ r, todos, ocupado, onVolver, onAnular, onAbrir }) {
         <button className="boton suave" onClick={() => window.print()}>Imprimir / PDF</button>
         <button className="boton suave" disabled={ocupado} onClick={() => onAnular(r)}>{r.anulado ? 'Restaurar' : 'Anular registro'}</button>
       </div>
+      {i >= 0 && (
+        <nav className="acciones paso no-imprimir" aria-label="Recorrer respuestas">
+          <button className="boton suave" disabled={i === 0} onClick={() => onAbrir(lista[i - 1].id_envio)}>‹ Anterior</button>
+          <span aria-live="polite">Respuesta {i + 1} de {lista.length}</span>
+          <button className="boton suave" disabled={i === lista.length - 1} onClick={() => onAbrir(lista[i + 1].id_envio)}>Siguiente ›</button>
+        </nav>
+      )}
       <h2>{r.docente} · {pct(porcentaje(respuestasDe(r)))}{r.anulado && ' (anulado)'}</h2>
       <dl>{DATOS.map((d) => <div key={d.clave}><dt>{d.etiqueta}</dt><dd>{d.tipo ? dia(r) : r[d.clave]}</dd></div>)}</dl>
       {CRITERIOS.map((c) => (
@@ -180,7 +188,7 @@ export default function Admin() {
       </header>
 
       {detalle ? (
-        <Detalle r={detalle} todos={data.registros} ocupado={aviso.cargando} onVolver={() => setAbierto('')} onAnular={anular} onAbrir={setAbierto} />
+        <Detalle r={detalle} lista={visibles} todos={data.registros} ocupado={aviso.cargando} onVolver={() => setAbierto('')} onAnular={anular} onAbrir={setAbierto} />
       ) : vista === 'Instituciones' ? (
         <Instituciones key={data.instituciones.join()} iniciales={data.instituciones} ocupado={aviso.cargando} onGuardar={(instituciones) => ejecutar('guardarInstituciones', { instituciones }, 'Lista guardada.')} />
       ) : (
@@ -196,14 +204,15 @@ export default function Admin() {
               <label className="check"><input type="checkbox" checked={filtro.anulados} onChange={(e) => poner('anulados', e.target.checked)} />Mostrar anulados</label>
               <div className="tabla">
                 <table>
-                  <thead><tr><th>Fecha</th><th>Docente</th><th>Institución</th><th>Área</th><th>Grado</th><th>Responsable</th><th>Aplicación</th></tr></thead>
+                  <thead><tr><th>Fecha</th><th>Docente</th><th>Institución</th><th>Área</th><th>Grado</th><th>Responsable</th><th>Aplicación</th><th><span className="sr-only">Acciones</span></th></tr></thead>
                   <tbody>
                     {visibles.map((r) => (
                       <tr key={r.id_envio} className={r.anulado ? 'anulado' : ''}>
                         <td>{dia(r)}</td>
-                        <td><button className="enlace" onClick={() => setAbierto(r.id_envio)}>{r.docente}</button></td>
+                        <td>{r.docente}</td>
                         <td>{r.institucion}</td><td>{r.area}</td><td>{r.grado}</td><td>{r.responsable}</td>
                         <td>{pct(porcentaje(respuestasDe(r)))}</td>
+                        <td><button className="boton suave" onClick={() => setAbierto(r.id_envio)}>Ver respuestas</button></td>
                       </tr>
                     ))}
                   </tbody>
