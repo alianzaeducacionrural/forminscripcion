@@ -11,6 +11,7 @@ on:
       - 'Percepción pertinencia del programa/frontend/**'
       - 'Implementación protocolo articulación/frontend/**'
       - 'Postest taller 3 - docentes universitarios/frontend/**'
+      - 'Lista de chequeo metodologías activas/frontend/**'
       - '.github/workflows/deploy.yml'
   workflow_dispatch:
 
@@ -38,6 +39,8 @@ env:
   SITE_SLUG_6: protocolo-articulacion-manizales
   PROJECT_DIR_7: 'Postest taller 3 - docentes universitarios/frontend'
   SITE_SLUG_7: postest-taller-3-docentes-universitarios
+  PROJECT_DIR_8: 'Lista de chequeo metodologías activas/frontend'
+  SITE_SLUG_8: chequeo-metodologias-activas
 
 jobs:
   build:
@@ -59,6 +62,7 @@ jobs:
             ${{ env.PROJECT_DIR_5 }}/package-lock.json
             ${{ env.PROJECT_DIR_6 }}/package-lock.json
             ${{ env.PROJECT_DIR_7 }}/package-lock.json
+            ${{ env.PROJECT_DIR_8 }}/package-lock.json
 
       - name: Instalar dependencias — Metodologías Activas (CEPE)
         working-directory: ${{ env.PROJECT_DIR }}
@@ -130,6 +134,16 @@ jobs:
           VITE_API_URL: ${{ secrets.VITE_API_URL_POSTEST_TALLER3_DOCENTES }}
         run: npm run build
 
+      - name: Instalar dependencias — Lista de chequeo metodologías activas
+        working-directory: ${{ env.PROJECT_DIR_8 }}
+        run: npm ci
+
+      - name: Build — Lista de chequeo metodologías activas
+        working-directory: ${{ env.PROJECT_DIR_8 }}
+        env:
+          VITE_API_URL: ${{ secrets.VITE_API_URL_CHEQUEO_METODOLOGIAS }}
+        run: npm run build
+
       - name: Ensamblar sitio
         run: |
           mkdir -p "site/${SITE_SLUG}"
@@ -146,6 +160,8 @@ jobs:
           cp -r "${PROJECT_DIR_6}/dist/." "site/${SITE_SLUG_6}/"
           mkdir -p "site/${SITE_SLUG_7}"
           cp -r "${PROJECT_DIR_7}/dist/." "site/${SITE_SLUG_7}/"
+          mkdir -p "site/${SITE_SLUG_8}"
+          cp -r "${PROJECT_DIR_8}/dist/." "site/${SITE_SLUG_8}/"
 
       - name: Configurar Pages
         uses: actions/configure-pages@v5
